@@ -25,10 +25,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-      - name: Install native toolchain
-        run: sdkmanager 'cmake;3.22.1' 'ndk;27.2.12479018'
+      - name: Install Android native toolchain
+        shell: bash
+        run: |
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -name sdkmanager -type f | head -n 1)"; fi
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" 'platform-tools' 'platforms;android-34' 'build-tools;34.0.0' 'cmake;3.22.1' 'ndk;27.2.12479018'
       - name: Build debug APK
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
       - name: Upload debug APK
