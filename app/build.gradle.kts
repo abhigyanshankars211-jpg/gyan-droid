@@ -26,8 +26,6 @@ android {
             "\"${updateFeedUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
         )
 
-        ndk {
-        }
         externalNativeBuild {
             cmake {
                 arguments += listOf(
