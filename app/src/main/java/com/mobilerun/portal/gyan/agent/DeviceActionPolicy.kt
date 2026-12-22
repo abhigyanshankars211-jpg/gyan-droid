@@ -28,10 +28,11 @@ class DeviceActionPolicy {
     )
     private val reversibleMethods = setOf(
         "tap", "swipe", "global", "app", "app/stop",
-        "keyboard/input", "keyboard/clear", "keyboard/key", "clipboard/set"
+        "keyboard/clear", "keyboard/key"
     )
     private val sensitiveMethods = setOf(
         "sms/send", "install", "files/delete", "files/upload", "files/push",
+        "keyboard/input", "clipboard/set",
         "app/deep-link", "cloud/reconnectAfterRestart/set"
     )
 
