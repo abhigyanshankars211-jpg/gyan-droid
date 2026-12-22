@@ -25,7 +25,7 @@ class LocalLlmProvider(
                         loaded = true
                     }
                 }
-                val answer = runtime.generate(request.userText, 192).trim()
+                val answer = runtime.generate(request.userText.take(2500), 192).trim()
                 if (answer.isBlank()) null else AgentPlan(reply = answer)
             } catch (_: Exception) {
                 null
