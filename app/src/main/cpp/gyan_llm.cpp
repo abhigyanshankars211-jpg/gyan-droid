@@ -2,7 +2,10 @@
 #include <string>
 #include <vector>
 #include <mutex>
+#include <algorithm>
 #include "llama.h"
+
+static std::once_flag g_backend_once;
 
 struct GyanSession {
     llama_model * model = nullptr;
@@ -19,6 +22,7 @@ struct GyanSession {
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_mobilerun_portal_gyan_agent_LocalLlmRuntime_nativeCreate(JNIEnv * env, jobject, jstring path, jint contextSize) {
+    std::call_once(g_backend_once, [] { llama_backend_init(); });
     const char * modelPath = env->GetStringUTFChars(path, nullptr);
     llama_model_params modelParams = llama_model_default_params();
     modelParams.n_gpu_layers = 0;
