@@ -19,8 +19,8 @@ set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
 FetchContent_Declare(
     llama_cpp
     GIT_REPOSITORY https://github.com/ggml-org/llama.cpp.git
-    GIT_TAG d05926e610eaa78888e7ef07e34e8c2d3faa8a6c
-    GIT_SHALLOW TRUE
+    GIT_TAG v1.2.0
+    GIT_SHALLOW FALSE
 )
 FetchContent_MakeAvailable(llama_cpp)
 
