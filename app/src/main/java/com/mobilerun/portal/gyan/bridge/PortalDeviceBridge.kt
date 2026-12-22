@@ -12,6 +12,8 @@ import java.io.Closeable
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -34,6 +36,7 @@ class PortalDeviceBridge(
 
     private val ids = AtomicLong(0)
     private val pending = ConcurrentHashMap<String, CompletableFuture<JSONObject>>()
+    private val timeoutExecutor: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor()
     @Volatile private var socket: WebSocket? = null
     @Volatile var connectionState: ConnectionState = ConnectionState.DISCONNECTED
         private set
@@ -48,7 +51,7 @@ class PortalDeviceBridge(
             return CompletableFuture.completedFuture(Unit)
         }
         if (connectionState == ConnectionState.CLOSED) {
-            return CompletableFuture.failedFuture(IllegalStateException("Bridge is closed"))
+            return failedFuture(IllegalStateException("Bridge is closed"))
         }
         connectionState = ConnectionState.CONNECTING
         val result = CompletableFuture<Unit>()
@@ -91,7 +94,7 @@ class PortalDeviceBridge(
      */
     fun call(method: String, params: JSONObject = JSONObject()): CompletableFuture<JSONObject> {
         if (connectionState != ConnectionState.CONNECTED) {
-            return CompletableFuture.failedFuture(IllegalStateException("Portal is not connected"))
+            return failedFuture(IllegalStateException("Portal is not connected"))
         }
         require(method.isNotBlank()) { "Method must not be blank" }
 
@@ -110,12 +113,12 @@ class PortalDeviceBridge(
             return future
         }
 
-        CompletableFuture.delayedExecutor(requestTimeoutMs, TimeUnit.MILLISECONDS).execute {
+        timeoutExecutor.schedule({
             val expired = pending.remove(id)
             if (expired != null) {
                 expired.completeExceptionally(BridgeTimeoutException(method, requestTimeoutMs))
             }
-        }
+        }, requestTimeoutMs, TimeUnit.MILLISECONDS)
         return future
     }
 
@@ -150,10 +153,14 @@ class PortalDeviceBridge(
         failPending("Bridge closed")
         socket?.close(1000, "Gyan Droid bridge closed")
         socket = null
+        timeoutExecutor.shutdownNow()
         client.dispatcher.executorService.shutdown()
         client.connectionPool.evictAll()
     }
 }
+
+private fun <T> failedFuture(error: Throwable): CompletableFuture<T> =
+    CompletableFuture<T>().also { it.completeExceptionally(error) }
 
 class BridgeTimeoutException(method: String, timeoutMs: Long) :
     RuntimeException("Portal method '$method' timed out after ${timeoutMs}ms")
