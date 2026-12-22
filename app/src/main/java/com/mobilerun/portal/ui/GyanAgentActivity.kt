@@ -20,6 +20,7 @@ import androidx.core.content.ContextCompat
 import android.Manifest
 import java.util.Locale
 import com.mobilerun.portal.gyan.agent.AgentRequest
+import com.mobilerun.portal.gyan.agent.LocalModelManager
 import com.mobilerun.portal.gyan.agent.AgentDispatcherAdapter
 import com.mobilerun.portal.gyan.agent.AgentToolCoordinator
 import com.mobilerun.portal.gyan.agent.DeviceCommand
@@ -34,6 +35,8 @@ class GyanAgentActivity : AppCompatActivity() {
     private lateinit var transcript: LinearLayout
     private lateinit var input: EditText
     private lateinit var send: Button
+    private lateinit var modelButton: Button
+    @Volatile private var modelDownloadRunning = false
     private lateinit var status: TextView
     private lateinit var scroll: ScrollView
     private var speechRecognizer: SpeechRecognizer? = null
@@ -65,6 +68,11 @@ class GyanAgentActivity : AppCompatActivity() {
             setTextColor(0xFF9CA8BA.toInt()); setPadding(0, dp(4), 0, dp(10))
         }
         root.addView(status)
+        modelButton = Button(this).apply {
+            text = "Download offline model • 1.19 GiB"
+            setOnClickListener { downloadOfflineModel() }
+        }
+        root.addView(modelButton, LinearLayout.LayoutParams(-1, dp(48)))
         scroll = ScrollView(this)
         transcript = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, dp(8)) }
         scroll.addView(transcript)
@@ -172,6 +180,38 @@ class GyanAgentActivity : AppCompatActivity() {
     }
 
 
+    private fun downloadOfflineModel() {
+        if (modelDownloadRunning) return
+        AlertDialog.Builder(this)
+            .setTitle("Download offline AI model")
+            .setMessage("Qwen3 1.7B Q4_K_M needs about 1.19 GiB of storage and a stable Wi-Fi connection. The file is downloaded to private app storage and SHA-256 verified. Downloading the model does not yet activate local inference; the native llama.cpp runtime is a separate integration step.")
+            .setPositiveButton("Download") { _, _ ->
+                modelDownloadRunning = true
+                modelButton.isEnabled = false
+                status.text = "Downloading offline model…"
+                Thread({
+                    try {
+                        val file = LocalModelManager(this).download { progress ->
+                            runOnUiThread { status.text = "Downloading offline model: " + progress + "%" }
+                        }
+                        runOnUiThread {
+                            status.text = "Model verified and saved: " + file.name
+                            modelButton.text = "Offline model downloaded"
+                            modelButton.isEnabled = true
+                            modelDownloadRunning = false
+                        }
+                    } catch (error: Exception) {
+                        runOnUiThread {
+                            status.text = "Model download failed: " + (error.message ?: "unknown error")
+                            modelButton.isEnabled = true
+                            modelDownloadRunning = false
+                        }
+                    }
+                }, "gyan-model-download").start()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
     private fun initializeSpeechOutput() {
         tts = TextToSpeech(applicationContext) { result ->
             ttsReady = result == TextToSpeech.SUCCESS
