@@ -45,7 +45,7 @@ class GyanAgentActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         buildUi()
         initializeSpeechOutput()
-        appendMessage("Gyan AI", "Namaste! Cloud AI aur offline fallback ready hain. OpenAI key add karne ke liye API Key dabayein.")
+        appendMessage("Gyan AI", "Namaste! Cloud AI aur basic offline commands available hain. OpenAI key ke liye API Key dabayein.")
     }
 
     private fun buildUi() {
@@ -61,7 +61,7 @@ class GyanAgentActivity : AppCompatActivity() {
         header.addView(Button(this).apply { text = "API Key"; setOnClickListener { showApiKeyDialog() } })
         root.addView(header)
         status = TextView(this).apply {
-            text = "Hybrid mode • Cloud + offline fallback"; textSize = 12f
+            text = "Hybrid mode • Cloud AI + basic offline commands"; textSize = 12f
             setTextColor(0xFF9CA8BA.toInt()); setPadding(0, dp(4), 0, dp(10))
         }
         root.addView(status)
@@ -94,7 +94,7 @@ class GyanAgentActivity : AppCompatActivity() {
             .setView(field)
             .setPositiveButton("Use for this session") { _, _ ->
                 sessionApiKey = field.text?.toString()?.trim()?.takeIf { it.isNotBlank() }
-                status.text = if (sessionApiKey == null) "Offline fallback active" else "Cloud preferred • offline fallback enabled"
+                status.text = if (sessionApiKey == null) "Offline fallback active" else "Cloud preferred • basic offline commands enabled"
             }
             .setNeutralButton("Clear key") { _, _ -> sessionApiKey = null; status.text = "Offline fallback active" }
             .setNegativeButton("Cancel", null)
