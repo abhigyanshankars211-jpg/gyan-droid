@@ -123,6 +123,8 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <activity android:name=".ui.GyanAgentActivity" android:exported="false" android:label="Gyan AI" android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".ui.ScreenCaptureActivity"
             android:theme="@style/Theme.Transparent"

@@ -189,6 +189,10 @@ class MainActivity : AppCompatActivity(), ConfigManager.ConfigChangeListener {
 
         setupNetworkInfo()
 
+        binding.btnGyanAgent.setOnClickListener {
+            startActivity(Intent(this, GyanAgentActivity::class.java))
+        }
+
         binding.settingsButton.setOnClickListener {
             val intent = Intent(this, SettingsActivity::class.java)
             startActivity(intent)

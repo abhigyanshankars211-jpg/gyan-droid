@@ -25,6 +25,23 @@ android {
             "UPDATE_FEED_URL",
             "\"${updateFeedUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
         )
+
+        externalNativeBuild {
+            cmake {
+                arguments += listOf(
+                    "-DGGML_NATIVE=OFF",
+                    "-DGGML_OPENMP=OFF",
+                    "-DGGML_LLAMAFILE=OFF",
+                    "-DLLAMA_BUILD_TESTS=OFF",
+                    "-DLLAMA_BUILD_EXAMPLES=OFF",
+                    "-DLLAMA_BUILD_TOOLS=OFF",
+                    "-DLLAMA_BUILD_SERVER=OFF",
+                    "-DLLAMA_BUILD_APP=OFF",
+                    "-DLLAMA_BUILD_COMMON=OFF",
+                    "-DLLAMA_OPENSSL=OFF"
+                )
+            }
+        }
     }
 
     buildFeatures {
@@ -61,6 +78,12 @@ android {
     }
     kotlinOptions {
         jvmTarget = "1.8"
+    }
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
     packaging {
         jniLibs {

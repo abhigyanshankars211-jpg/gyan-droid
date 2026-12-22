@@ -19,6 +19,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Mobilerun"
+rootProject.name = "GyanDroid"
 include(":app")
  

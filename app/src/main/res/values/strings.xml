@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">Mobilerun Portal</string>
-    <string name="accessibility_service_description">Mobilerun Portal identifies and visualizes UI elements on screen. This service helps to detect which elements are visible to the user by examining the layers of the UI, which is useful for UI analysis and automation.</string>
+    <string name="app_name">Gyan Droid</string>
+    <string name="accessibility_service_description">Gyan Droid identifies and visualizes on-screen UI elements to support user-authorized device automation and accessibility.</string>
     <string name="keyboard_name">Mobilerun Keyboard</string>
     <string name="keyboard_on">Mobilerun Keyboard</string>
 
@@ -499,7 +499,7 @@
     <string name="main_state_received">Combined state received successfully!</string>
     <string name="main_file_access_settings_error">Could not open file access settings</string>
     <string name="main_keyboard_settings_error">Error opening keyboard settings</string>
-    <string name="main_enable_accessibility">Please enable Mobilerun Portal in Accessibility Services</string>
+    <string name="main_enable_accessibility">Please enable Gyan Droid in Accessibility Services</string>
     <string name="main_accessibility_settings_error">Error opening accessibility settings</string>
     <string name="main_response_logs">Response Logs</string>
     <string name="main_no_logs">No logs available. Fetch data first.</string>
@@ -654,7 +654,7 @@
     <string name="update_package_unverified">Downloaded APK package could not be verified</string>
     <string name="update_package_mismatch">Downloaded APK package mismatch: expected %1$s, got %2$s</string>
     <string name="settings_notification_permission_granted">Notification permission granted</string>
-    <string name="settings_grant_notification_access">Please grant Notification Access to Mobilerun Portal</string>
+    <string name="settings_grant_notification_access">Please grant Notification Access to Gyan Droid</string>
     <string name="settings_open_settings_failed">Error opening settings</string>
     <string name="settings_invalid_port">Invalid port</string>
     <string name="main_install_success">App installed successfully</string>
