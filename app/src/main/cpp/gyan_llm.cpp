@@ -31,7 +31,7 @@ Java_com_mobilerun_portal_gyan_agent_LocalLlmRuntime_nativeCreate(JNIEnv * env, 
     if (!model) return 0;
     llama_context_params contextParams = llama_context_default_params();
     contextParams.n_ctx = static_cast<uint32_t>(contextSize > 0 ? contextSize : 2048);
-    contextParams.n_batch = 512;
+    contextParams.n_batch = 2048;
     contextParams.n_threads = 4;
     contextParams.n_threads_batch = 4;
     llama_context * context = llama_init_from_model(model, contextParams);
