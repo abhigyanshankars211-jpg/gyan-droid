@@ -53,9 +53,15 @@ class AgentDispatcherAdapter(
         return result
     }
 
-    /** Call only from the positive/approve button in the app's confirmation UI. */
+    /**
+     * Call only from the positive/approve button in the app's confirmation UI.
+     * Re-check the policy so callers cannot use this method to bypass the allow-list.
+     */
     fun confirmAndExecute(command: DeviceCommand): ApiResponse =
-        dispatch(command)
+        when (coordinator.evaluateForConfirmation(command)) {
+            true -> dispatch(command)
+            false -> ApiResponse.Error("This command is not awaiting an approved confirmation.")
+        }
 
     private fun dispatch(command: DeviceCommand): ApiResponse {
         val method = command.method.trim().removePrefix("/").lowercase()
