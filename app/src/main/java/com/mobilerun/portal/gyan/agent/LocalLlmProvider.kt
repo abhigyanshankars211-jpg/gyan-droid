@@ -12,7 +12,7 @@ class LocalLlmProvider(
 ) : AgentProvider, Closeable {
     override val providerName: String = "Gyan Droid On-device LLM"
     private val modelManager = LocalModelManager(context)
-    private val runtime = LocalLlmRuntime()
+    private var runtime: LocalLlmRuntime? = null
     @Volatile private var loaded = false
 
     override fun plan(request: AgentRequest): CompletableFuture<AgentPlan?> =
@@ -21,18 +21,19 @@ class LocalLlmProvider(
                 if (!modelManager.isDownloaded) return@supplyAsync null
                 synchronized(this) {
                     if (!loaded) {
-                        runtime.load(modelManager.modelFile.absolutePath, 2048)
+                        val engine = runtime ?: LocalLlmRuntime().also { runtime = it }
+                        engine.load(modelManager.modelFile.absolutePath, 2048)
                         loaded = true
                     }
                 }
-                val answer = runtime.generate(request.userText.take(2500), 192).trim()
+                val answer = runtime?.generate(request.userText.take(2500), 192)?.trim().orEmpty()
                 if (answer.isBlank()) null else AgentPlan(reply = answer)
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 null
             }
         }, executor)
 
     override fun close() {
-        synchronized(this) { runtime.close(); loaded = false }
+        synchronized(this) { runtime?.close(); runtime = null; loaded = false }
     }
 }
