@@ -85,14 +85,23 @@ class AgentToolCoordinator(
             "sms/send" -> if (params.optString("to").isBlank() || params.optString("message").isBlank()) {
                 return "A recipient and message are required before sending an SMS."
             }
-            "app/deep-link" -> if (params.optString("url").isBlank()) {
-                return "A destination URL is required."
+            "app/deep-link" -> if (params.optString("deepLink").isBlank()) {
+                return "A destination deepLink is required."
             }
             "files/delete" -> if (params.optString("path").isBlank()) {
                 return "A file path is required before deleting a file."
             }
-            "install" -> if (params.optString("path").isBlank() && params.optString("url").isBlank()) {
-                return "An APK path or download URL is required."
+            "files/upload" -> if (params.optString("path").isBlank() || params.optString("data").isBlank()) {
+                return "A destination path and base64 file data are required for upload."
+            }
+            "files/push" -> if (params.optString("url").isBlank() || params.optString("path").isBlank()) {
+                return "A source URL and destination path are required for file push."
+            }
+            "install" -> {
+                val urls = params.optJSONArray("urls")
+                if (urls == null || urls.length() == 0) {
+                    return "At least one APK download URL is required for installation."
+                }
             }
         }
         return null
