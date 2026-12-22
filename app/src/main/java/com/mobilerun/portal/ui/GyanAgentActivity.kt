@@ -1,6 +1,12 @@
 package com.mobilerun.portal.ui
 
 import android.os.Bundle
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.RecognitionListener
+import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -10,6 +16,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import android.Manifest
+import java.util.Locale
 import com.mobilerun.portal.gyan.agent.AgentRequest
 import com.mobilerun.portal.gyan.agent.AgentDispatcherAdapter
 import com.mobilerun.portal.gyan.agent.AgentToolCoordinator
@@ -27,10 +36,15 @@ class GyanAgentActivity : AppCompatActivity() {
     private lateinit var send: Button
     private lateinit var status: TextView
     private lateinit var scroll: ScrollView
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var tts: TextToSpeech? = null
+    @Volatile private var ttsReady = false
+    private val audioPermissionRequest = 7104
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildUi()
+        initializeSpeechOutput()
         appendMessage("Gyan AI", "Namaste! Cloud AI aur offline fallback ready hain. OpenAI key add karne ke liye API Key dabayein.")
     }
 
@@ -63,6 +77,7 @@ class GyanAgentActivity : AppCompatActivity() {
         composer.addView(input, LinearLayout.LayoutParams(0, dp(54), 1f))
         send = Button(this).apply { text = "Send"; setOnClickListener { submit() } }
         composer.addView(send)
+        composer.addView(Button(this).apply { text = "🎙"; contentDescription = "Speak to Gyan AI"; setOnClickListener { startVoiceInput() } })
         root.addView(composer)
         setContentView(root)
     }
@@ -125,9 +140,9 @@ class GyanAgentActivity : AppCompatActivity() {
                 }
                 status.text = "Ready • approval required for sensitive actions"
                 when (outcome) {
-                    is AgentDispatcherAdapter.Outcome.Reply -> appendMessage("Gyan AI", outcome.text)
+                    is AgentDispatcherAdapter.Outcome.Reply -> { appendMessage("Gyan AI", outcome.text); speakReply(outcome.text) }
                     is AgentDispatcherAdapter.Outcome.Rejected -> appendMessage("Gyan AI", "Action blocked: " + outcome.reason)
-                    is AgentDispatcherAdapter.Outcome.Executed -> appendMessage("Gyan AI", "Action result: " + outcome.response.toJson())
+                    is AgentDispatcherAdapter.Outcome.Executed -> { val message = "Action result: " + outcome.response.toJson(); appendMessage("Gyan AI", message); speakReply(message.take(500)) }
                     is AgentDispatcherAdapter.Outcome.AwaitingConfirmation -> showActionConfirmation(adapter, outcome.command, outcome.reason, outcome.reply)
                 }
             }
@@ -156,6 +171,75 @@ class GyanAgentActivity : AppCompatActivity() {
             .show()
     }
 
+
+    private fun initializeSpeechOutput() {
+        tts = TextToSpeech(applicationContext) { result ->
+            ttsReady = result == TextToSpeech.SUCCESS
+            if (ttsReady) {
+                val hindi = tts?.setLanguage(Locale("hi", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                if (hindi == TextToSpeech.LANG_MISSING_DATA || hindi == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    tts?.language = Locale.getDefault()
+                }
+            }
+        }
+    }
+
+    private fun speakReply(text: String) {
+        if (!ttsReady || text.isBlank()) return
+        val clean = text.replace(Regex("\\s+"), " ").take(900)
+        tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "gyan-" + System.currentTimeMillis())
+    }
+
+    private fun startVoiceInput() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            appendMessage("Gyan AI", "Is device par speech recognition service available nahi hai.")
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), audioPermissionRequest)
+            return
+        }
+        val recognizer = speechRecognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also { created ->
+            created.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) { status.text = "Listening…" }
+                override fun onBeginningOfSpeech() { status.text = "Listening…" }
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() { status.text = "Processing voice…" }
+                override fun onError(error: Int) {
+                    status.text = "Voice input unavailable"
+                    appendMessage("Gyan AI", "Voice samajh nahi aayi. Dobara mic dabakar try karein. (Error $error)")
+                }
+                override fun onResults(results: Bundle?) {
+                    val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    status.text = "Ready"
+                    if (!spoken.isNullOrBlank()) {
+                        input.setText(spoken)
+                        submit()
+                    }
+                }
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+        }.also { speechRecognizer = it }
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+        }
+        recognizer.startListening(intent)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == audioPermissionRequest && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            startVoiceInput()
+        } else if (requestCode == audioPermissionRequest) {
+            appendMessage("Gyan AI", "Voice input ke liye microphone permission zaroori hai. Text chat abhi bhi use kar sakte hain.")
+        }
+    }
+
     private fun appendMessage(sender: String, message: String) {
         val bubble = TextView(this).apply {
             text = sender + "\n" + message; textSize = 15f
@@ -166,5 +250,13 @@ class GyanAgentActivity : AppCompatActivity() {
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
     }
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-    override fun onDestroy() { sessionApiKey = null; super.onDestroy() }
+    override fun onDestroy() {
+        sessionApiKey = null
+        speechRecognizer?.destroy()
+        speechRecognizer = null
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+        super.onDestroy()
+    }
 }
