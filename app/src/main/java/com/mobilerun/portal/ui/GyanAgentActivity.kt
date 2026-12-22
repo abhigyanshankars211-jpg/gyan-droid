@@ -11,6 +11,10 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.mobilerun.portal.gyan.agent.AgentRequest
+import com.mobilerun.portal.gyan.agent.AgentDispatcherAdapter
+import com.mobilerun.portal.gyan.agent.AgentToolCoordinator
+import com.mobilerun.portal.gyan.agent.DeviceCommand
+import com.mobilerun.portal.service.MobilerunAccessibilityService
 import com.mobilerun.portal.gyan.agent.HybridAgentEngine
 import com.mobilerun.portal.gyan.agent.LocalInterpreterProvider
 import com.mobilerun.portal.gyan.agent.OpenAiResponsesProvider
@@ -89,23 +93,67 @@ class GyanAgentActivity : AppCompatActivity() {
         appendMessage("You", prompt)
         send.isEnabled = false
         status.text = "Thinking…"
+
         val engine = HybridAgentEngine(listOf(
             OpenAiResponsesProvider(apiKey = { sessionApiKey }),
             LocalInterpreterProvider()
         ))
-        engine.plan(AgentRequest(prompt)).whenComplete { plan, error ->
+        val service = MobilerunAccessibilityService.getInstance()
+        if (service == null) {
+            send.isEnabled = true
+            status.text = "Accessibility service unavailable"
+            appendMessage("Gyan AI", "Device control ke liye Gyan Droid Accessibility Service enabled aur connected hona chahiye. Aap normal chat try kar sakte hain; device actions available nahi hain.")
+            engine.plan(AgentRequest(prompt)).whenComplete { plan, error ->
+                runOnUiThread {
+                    if (error == null && plan != null && plan.command == null) appendMessage("Gyan AI", plan.reply)
+                }
+            }
+            return
+        }
+
+        val adapter = AgentDispatcherAdapter(
+            coordinator = AgentToolCoordinator(engine),
+            dispatcher = service.getActionDispatcher()
+        )
+        adapter.handle(AgentRequest(prompt)).whenComplete { outcome, error ->
             runOnUiThread {
                 send.isEnabled = true
-                if (error != null || plan == null) {
-                    status.text = "Provider error"
-                    appendMessage("Gyan AI", "Abhi response nahi mil paya. Dobara try karein.")
-                } else {
-                    status.text = "Ready • hybrid fallback enabled"
-                    val proposal = plan.command?.let { "\n\nDevice action proposal: " + it.userSummary + "\nIs screen se device action execute nahi hota." }.orEmpty()
-                    appendMessage("Gyan AI", plan.reply + proposal)
+                if (error != null || outcome == null) {
+                    status.text = "Request failed"
+                    appendMessage("Gyan AI", "Request process nahi ho payi. Dobara try karein.")
+                    return@runOnUiThread
+                }
+                status.text = "Ready • approval required for sensitive actions"
+                when (outcome) {
+                    is AgentDispatcherAdapter.Outcome.Reply -> appendMessage("Gyan AI", outcome.text)
+                    is AgentDispatcherAdapter.Outcome.Rejected -> appendMessage("Gyan AI", "Action blocked: " + outcome.reason)
+                    is AgentDispatcherAdapter.Outcome.Executed -> appendMessage("Gyan AI", "Action result: " + outcome.response.toJson())
+                    is AgentDispatcherAdapter.Outcome.AwaitingConfirmation -> showActionConfirmation(adapter, outcome.command, outcome.reason, outcome.reply)
                 }
             }
         }
+    }
+
+    private fun showActionConfirmation(
+        adapter: AgentDispatcherAdapter,
+        command: DeviceCommand,
+        reason: String,
+        reply: String,
+    ) {
+        AlertDialog.Builder(this)
+            .setTitle("Confirm device action")
+            .setMessage("Gyan AI wants to: " + command.userSummary + "\n\n" + reason + "\n\nAllow this action?")
+            .setPositiveButton("Allow") { _, _ ->
+                val response = adapter.confirmAndExecute(command)
+                appendMessage("Gyan AI", reply + "\n\nAction result: " + response.toJson())
+            }
+            .setNegativeButton("Deny") { _, _ ->
+                appendMessage("Gyan AI", "Action cancelled. Nothing was executed.")
+            }
+            .setOnCancelListener {
+                appendMessage("Gyan AI", "Action cancelled. Nothing was executed.")
+            }
+            .show()
     }
 
     private fun appendMessage(sender: String, message: String) {
