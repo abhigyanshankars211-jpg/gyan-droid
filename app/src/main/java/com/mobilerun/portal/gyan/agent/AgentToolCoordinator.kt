@@ -25,6 +25,12 @@ class AgentToolCoordinator(
         data class Rejected(val text: String) : Result()
     }
 
+    /** Revalidates a command when the user approves a sensitive-action prompt. */
+    fun evaluateForConfirmation(command: DeviceCommand): Boolean {
+        if (validate(command) != null) return false
+        return policy.evaluate(command) is PolicyDecision.NeedsConfirmation
+    }
+
     fun handle(request: AgentRequest): CompletableFuture<Result> {
         val result = CompletableFuture<Result>()
         engine.plan(request).whenComplete { plan, error ->
