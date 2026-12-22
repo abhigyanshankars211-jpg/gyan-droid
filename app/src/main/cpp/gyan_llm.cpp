@@ -49,7 +49,7 @@ Java_com_mobilerun_portal_gyan_agent_LocalLlmRuntime_nativeGenerate(JNIEnv * env
     auto * session = reinterpret_cast<GyanSession *>(handle);
     if (!session || !session->context || !session->vocab) return env->NewStringUTF("Local model is not loaded.");
     const char * raw = env->GetStringUTFChars(prompt, nullptr);
-    std::string text = "<|im_start|>system\\nYou are Gyan AI, a helpful Android assistant. Reply in the same language as the user. Never claim to have performed a device action.<|im_end|>\\n<|im_start|>user\\n" + std::string(raw) + "\\n<|im_end|>\\n<|im_start|>assistant\\n<think>\\n\\n</think>\\n";
+    std::string text = "<|im_start|>system\nYou are Gyan AI, a helpful Android assistant. Reply in the same language as the user. Never claim to have performed a device action.<|im_end|>\n<|im_start|>user\n" + std::string(raw) + "\n<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n";
     env->ReleaseStringUTFChars(prompt, raw);
     std::lock_guard<std::mutex> guard(session->mutex);
     llama_memory_clear(llama_get_memory(session->context), true);
