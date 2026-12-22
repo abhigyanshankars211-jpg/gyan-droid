@@ -21,6 +21,7 @@ import android.Manifest
 import java.util.Locale
 import com.mobilerun.portal.gyan.agent.AgentRequest
 import com.mobilerun.portal.gyan.agent.LocalModelManager
+import com.mobilerun.portal.gyan.agent.LocalLlmProvider
 import com.mobilerun.portal.gyan.agent.AgentDispatcherAdapter
 import com.mobilerun.portal.gyan.agent.AgentToolCoordinator
 import com.mobilerun.portal.gyan.agent.DeviceCommand
@@ -32,6 +33,7 @@ import com.mobilerun.portal.gyan.agent.OpenAiResponsesProvider
 /** Isolated chat surface. The API key remains in memory for this Activity session only. */
 class GyanAgentActivity : AppCompatActivity() {
     private var sessionApiKey: String? = null
+    private var localLlmProvider: LocalLlmProvider? = null
     private lateinit var transcript: LinearLayout
     private lateinit var input: EditText
     private lateinit var send: Button
@@ -117,8 +119,10 @@ class GyanAgentActivity : AppCompatActivity() {
         send.isEnabled = false
         status.text = "Thinking…"
 
+        val localProvider = localLlmProvider ?: LocalLlmProvider(applicationContext).also { localLlmProvider = it }
         val engine = HybridAgentEngine(listOf(
             OpenAiResponsesProvider(apiKey = { sessionApiKey }),
+            localProvider,
             LocalInterpreterProvider()
         ))
         val service = MobilerunAccessibilityService.getInstance()
@@ -292,6 +296,8 @@ class GyanAgentActivity : AppCompatActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
     override fun onDestroy() {
         sessionApiKey = null
+        localLlmProvider?.close()
+        localLlmProvider = null
         speechRecognizer?.destroy()
         speechRecognizer = null
         tts?.stop()
